@@ -37,7 +37,7 @@
     { id: '1561-2026', proyecto: 'Idutaches', responsable: 'Juliana Pinzon', fechaTerminacion: '2026-12-31', fechaInicioPlaneada: '2026-11-03', fechaFinPlaneada: '2026-11-05', semana: 7, prioridad: 'Media', estado: 'Pendiente' },
     { id: '01-2025', proyecto: 'Arboretto', responsable: 'Ricardo Bermudez', fechaTerminacion: '2026-12-31', fechaInicioPlaneada: '2026-11-06', fechaFinPlaneada: '2026-11-09', semana: 7, prioridad: 'Media', estado: 'Pendiente' },
     { id: '18', proyecto: 'Maquinaria y mantenimiento GAGR', responsable: '', fechaTerminacion: '', fechaInicioPlaneada: '', fechaFinPlaneada: '', semana: 8, prioridad: 'Media', estado: 'Pendiente' },
-    { id: '711-2026', proyecto: 'FDL Teusaquillo', responsable: '', fechaTerminacion: '', fechaInicioPlaneada: '2026-11-17', fechaFinPlaneada: '2026-11-19', semana: 9, prioridad: 'Media', estado: 'Pendiente de inicio' },
+    { id: '384-2025', proyecto: 'FDL Teusaquillo', responsable: '', fechaTerminacion: '', fechaInicioPlaneada: '2026-11-17', fechaFinPlaneada: '2026-11-19', semana: 9, prioridad: 'Media', estado: 'Pendiente de inicio' },
   ];
 
   const $ = (selector) => document.querySelector(selector);
