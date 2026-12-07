@@ -53,7 +53,10 @@
     if (!actions) return;
     const scheduleButton = document.createElement('a');
     scheduleButton.className = 'action-button schedule-button';
-    scheduleButton.href = './cronograma-tableros.html';
+    const backend = new URLSearchParams(window.location.search).get('backend');
+    scheduleButton.href = backend === 'postgresql'
+      ? './cronograma-tableros.html?backend=postgresql'
+      : './cronograma-tableros.html';
     scheduleButton.title = 'Abrir cronograma de tableros';
     scheduleButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h3M8 17h5"/></svg><span>Cronograma</span>';
     actions.prepend(scheduleButton);

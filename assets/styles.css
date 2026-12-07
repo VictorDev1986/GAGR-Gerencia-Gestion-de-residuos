@@ -30,3 +30,36 @@
 
 .module-link{display:flex;align-items:center;gap:9px;margin-top:22px;padding:10px 11px;border:1px solid rgba(244,125,37,.34);border-radius:8px;background:rgba(244,125,37,.08);color:#f7a064;text-decoration:none;transition:background .2s ease,border-color .2s ease}.module-link:hover{background:rgba(244,125,37,.16);border-color:rgba(244,125,37,.62)}.module-link>svg:first-child{width:18px;height:18px;flex:none}.module-link span{min-width:0;flex:1}.module-link strong,.module-link small{display:block}.module-link strong{color:#fff;font-size:10px;line-height:1.35}.module-link small{color:#b8c2d0;font-size:9px;margin-top:2px}.module-link-arrow{width:15px;height:15px;flex:none;color:#f7a064}
 .topbar-module-button{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #f2c7a8;border-radius:7px;background:#fff8f3;color:#b45b27;text-decoration:none;font-size:9px;letter-spacing:.08em;transition:background .2s ease,border-color .2s ease,color .2s ease}.topbar-module-button:hover{background:#fff0e4;border-color:#f47d25;color:#97491d}.topbar-module-button svg{width:15px;height:15px}
+
+/* Paleta institucional: Aguas de Bogotá. */
+:root{--institutional-orange:#FA7C0D;--institutional-blue:#0077B6;--institutional-green:#4CAF50;--institutional-blue-dark:#005784;--institutional-orange-soft:#fff2e7;--institutional-green-soft:#eaf6eb}
+button:focus-visible,a:focus-visible,input:focus-visible{outline-color:var(--institutional-blue)}
+.sidebar{background:var(--institutional-blue-dark)}
+.sidebar-bottom{background:#004d75}
+.eyebrow,.sidebar-intro h1 span,.section-heading span:last-child,.progress-top strong,.page-kicker,.title-period,.sidebar-label{color:var(--institutional-orange)}
+.kicker-line,.topbar-dot{background:var(--institutional-green)}
+.progress-bar{background:linear-gradient(90deg,var(--institutional-orange),var(--institutional-green))}
+.report-item:hover{background:rgba(255,255,255,.08)}
+.report-item.active{background:rgba(250,124,13,.16);border-color:rgba(250,124,13,.62);box-shadow:inset 3px 0 var(--institutional-orange)}
+.report-item.active .report-item-number{background:var(--institutional-orange);color:#fff}
+.report-item.active .report-item-copy small,.report-item.active .report-item-arrow{color:#ffd7b2}
+.search-field:focus-within{border-color:var(--institutional-orange)}
+.metric-icon.indigo{background:#e5f4fb;color:var(--institutional-blue)}
+.metric-icon.mint{background:var(--institutional-green-soft);color:var(--institutional-green)}
+.metric-icon.amber{background:var(--institutional-orange-soft);color:var(--institutional-orange)}
+.status-pill{color:#247b35;background:var(--institutional-green-soft)}
+.status-pill span,.live-dot{background:var(--institutional-green)}
+.primary-button{background:var(--institutional-blue);border-color:var(--institutional-blue);box-shadow:0 4px 12px rgba(0,119,182,.2)}
+.primary-button:hover{background:var(--institutional-blue-dark)}
+.empty-icon{background:#e5f4fb;color:var(--institutional-blue)}
+.empty-kicker{color:var(--institutional-blue)}
+.toast{background:var(--institutional-blue-dark)}
+.page-loader{background:radial-gradient(circle at 50% 30%,#0788c7 0,var(--institutional-blue) 50%,var(--institutional-blue-dark) 100%)}
+.loader-kicker{color:#bc5700}
+.loader-mark:before{border-color:#ffe1c7;border-top-color:var(--institutional-orange)}
+.loader-progress span{background:linear-gradient(90deg,var(--institutional-orange),var(--institutional-green))}
+.module-link{border-color:rgba(250,124,13,.42);background:rgba(250,124,13,.12);color:#ffc18b}
+.module-link:hover{background:rgba(250,124,13,.22);border-color:var(--institutional-orange)}
+.module-link-arrow{color:#ffc18b}
+.topbar-module-button{border-color:#f6c59a;background:var(--institutional-orange-soft);color:#a64e00}
+.topbar-module-button:hover{background:#ffe5ce;border-color:var(--institutional-orange);color:#7f3c00}
