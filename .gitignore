@@ -1,1 +1,4 @@
 .runtime/
+/backup.sql
+/*.backup
+/*.dump
