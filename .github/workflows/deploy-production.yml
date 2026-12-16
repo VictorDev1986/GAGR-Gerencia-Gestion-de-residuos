@@ -1,0 +1,56 @@
+name: Desplegar Produccion
+
+on:
+  push:
+    branches:
+      - Produccion
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-produccion
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Desplegar en VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Configurar acceso SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$VPS_SSH_KEY" > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> "$HOME/.ssh/known_hosts"
+
+      - name: Actualizar aplicacion y reiniciar servicio
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -Eeuo pipefail
+          ssh -i "$HOME/.ssh/id_ed25519" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" 'bash -se' <<'DEPLOY'
+          set -Eeuo pipefail
+
+          cd /home/ubuntu/Portal_Tableros/GAGR-Gerencia-Gestion-de-residuos
+          git fetch origin Produccion
+          git switch Produccion
+          git pull --ff-only origin Produccion
+
+          cd server
+          npm ci
+          npm run db:migrate
+
+          sudo systemctl restart portal-gagr.service
+          sudo systemctl is-active --quiet portal-gagr.service
+          echo "Despliegue completado correctamente."
+          DEPLOY
