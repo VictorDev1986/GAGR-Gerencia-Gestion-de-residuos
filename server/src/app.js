@@ -85,6 +85,9 @@ app.get('/js/login.js', (_req, res) => res.sendFile(path.join(rootDir, 'js', 'lo
 app.get('/assets/logo-aguas-bogota-horizontal.png', (_req, res) => {
   res.sendFile(path.join(rootDir, 'assets', 'logo-aguas-bogota-horizontal.png'));
 });
+app.get('/assets/preview.png', (_req, res) => {
+  res.sendFile(path.join(rootDir, 'assets', 'preview.png'));
+});
 
 app.use((req, res, next) => {
   if (req.user) return next();
