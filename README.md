@@ -30,14 +30,22 @@ El cronograma puede usar Google Sheets como almacenamiento central para que toda
 
 La instalación está descrita en [`google-apps-script/README.md`](google-apps-script/README.md). Una vez publicada la aplicación web de Apps Script, solo debes pegar su URL `/exec` en `js/cronograma-config.js`.
 
+## Versión PostgreSQL e inicio de sesión
+
+El repositorio incluye un servidor que exige inicio de sesión, publica el portal y almacena contratos y fases en PostgreSQL. La sesión usa una cookie segura y los roles `admin`, `editor` y `viewer`; únicamente los dos primeros pueden actualizar el avance. La versión actual con Google Sheets permanece disponible y la variante PostgreSQL se identifica con `?backend=postgresql`.
+
+La instalación, la migración SQL, la creación del administrador inicial y la guía de despliegue están en [`server/README.md`](server/README.md). `DATABASE_URL`, las contraseñas y el secreto de sesión permanecen exclusivamente en el servidor y nunca se incluyen en el navegador.
+
 ## Estructura
 
 ```text
 index.html                    Interfaz del portal
+login.html                    Acceso de usuarios
 assets/styles.css             Diseño adaptable a escritorio y móvil
 assets/app.js                 Menú, búsqueda, visor y pantalla completa
 assets/vista-general-portal.png Captura incluida en este README
 data/reports.js               Catálogo de contratos y enlaces
+server/                       API, autenticación y migraciones PostgreSQL
 ```
 
 El enlace del primer tablero usa la modalidad pública de Power BI. Antes de publicar otros tableros con información interna, verifica que su configuración de acceso sea la adecuada.

@@ -16,10 +16,17 @@
     'Publicación y entrega',
   ];
 
-  const STORAGE_KEY = 'gagr-cronograma-tableros-v5';
+  const STORAGE_KEY = new URLSearchParams(window.location.search).get('backend') === 'postgresql'
+    ? 'gagr-cronograma-tableros-postgresql-v1'
+    : 'gagr-cronograma-tableros-v5';
   const EDIT_KEY_STORAGE = 'gagr-cronograma-edit-key';
   const CONFIG = window.CRONOGRAMA_CONFIG || {};
+  const POSTGRESQL_CONFIG = window.POSTGRESQL_CONFIG || {};
+  const USING_POSTGRESQL = new URLSearchParams(window.location.search).get('backend') === 'postgresql';
+  const POSTGRESQL_API_URL = String(POSTGRESQL_CONFIG.apiUrl || window.location.origin).trim().replace(/\/+$/, '');
+  const POSTGRESQL_CONFIGURED = USING_POSTGRESQL && /^https?:\/\//i.test(POSTGRESQL_API_URL);
   const API_URL = String(CONFIG.apiUrl || '').trim();
+  const HAS_REMOTE = USING_POSTGRESQL ? POSTGRESQL_CONFIGURED : Boolean(API_URL);
   const REFRESH_MS = Math.max(Number(CONFIG.refreshMs) || 60000, 15000);
   const PLAN_START = new Date('2026-09-21T00:00:00');
   const ESTADOS_TABLERO = ['Pendiente', 'En proceso', 'Completado', 'Bloqueado'];
@@ -64,6 +71,7 @@
   let filtroEstado = 'Todos';
   let editKey = sessionStorage.getItem(EDIT_KEY_STORAGE) || '';
   let hayCambiosPendientes = false;
+  let postgresUser = null;
 
   function cargarContratos() {
     try {
@@ -136,6 +144,7 @@
   }
 
   function puedeEditar() {
+    if (USING_POSTGRESQL) return ['admin', 'editor'].includes(postgresUser?.role);
     return !API_URL || Boolean(editKey);
   }
 
@@ -182,7 +191,11 @@
   }
 
   async function cargarContratosRemotos({ silencioso = false } = {}) {
-    if (!API_URL || hayCambiosPendientes) return;
+    if (!HAS_REMOTE || hayCambiosPendientes) return;
+    if (USING_POSTGRESQL) {
+      await cargarContratosPostgresql({ silencioso });
+      return;
+    }
     if (!silencioso) actualizarEstadoSincronizacion('Consultando Google Sheets…');
     try {
       const response = await fetch(`${API_URL}?t=${Date.now()}`, { cache: 'no-store', redirect: 'follow' });
@@ -204,7 +217,11 @@
   }
 
   async function guardarContratosRemotos() {
-    if (!API_URL) return;
+    if (!HAS_REMOTE) return;
+    if (USING_POSTGRESQL) {
+      await guardarContratosPostgresql();
+      return;
+    }
     if (!editKey) throw new Error('Debes habilitar la edicion antes de guardar.');
     actualizarEstadoSincronizacion('Guardando en Google Sheets…');
     const resultado = await solicitarAPI({ action: 'save', key: editKey, contratos });
@@ -214,6 +231,10 @@
   }
 
   async function habilitarEdicion() {
+    if (USING_POSTGRESQL) {
+      await habilitarEdicionPostgresql();
+      return;
+    }
     if (!API_URL) return;
     const clave = window.prompt('Ingresa la clave privada de edición:');
     if (!clave) return;
@@ -236,11 +257,76 @@
   function actualizarModoEdicion() {
     const boton = $('#enable-edit');
     if (!boton) return;
+    if (USING_POSTGRESQL) {
+      boton.hidden = true;
+      return;
+    }
     if (!API_URL) {
       boton.hidden = true;
       return;
     }
     boton.hidden = Boolean(editKey);
+  }
+
+  async function solicitarPostgresql(path, options = {}) {
+    const response = await fetch(`${POSTGRESQL_API_URL}${path}`, {
+      ...options,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+      cache: 'no-store',
+    });
+    const resultado = await response.json().catch(() => ({}));
+    if (!response.ok || !resultado.ok) {
+      const error = new Error(resultado.error || `Error HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+    return resultado;
+  }
+
+  async function habilitarEdicionPostgresql() {
+    window.alert(puedeEditar()
+      ? 'Tu sesión ya tiene permisos de edición.'
+      : 'Tu usuario tiene acceso de consulta. Solicita el rol editor o administrador.');
+  }
+
+  async function cargarContratosPostgresql({ silencioso = false } = {}) {
+    if (!POSTGRESQL_CONFIGURED) return;
+    if (!silencioso) actualizarEstadoSincronizacion('Consultando PostgreSQL…');
+    try {
+      const resultado = await solicitarPostgresql('/api/contracts');
+      const remotos = aplicarOrdenCronograma(incluirTablerosNuevos(normalizarContratos(resultado.data)));
+      if (remotos.length) {
+        contratos = remotos;
+        guardarContratos();
+        renderTodo();
+      }
+      actualizarUltimaActualizacion(resultado.updatedAt);
+      actualizarEstadoSincronizacion(remotos.length ? 'Sincronizado con PostgreSQL' : 'PostgreSQL conectado · sin datos');
+    } catch (error) {
+      console.warn('No fue posible sincronizar con PostgreSQL.', error);
+      actualizarEstadoSincronizacion('Sin conexión a PostgreSQL · mostrando respaldo local', 'error');
+    }
+  }
+
+  async function guardarContratosPostgresql() {
+    if (!puedeEditar()) throw new Error('Tu usuario no tiene permisos de edición.');
+    actualizarEstadoSincronizacion('Guardando en PostgreSQL…');
+    try {
+      const resultado = await solicitarPostgresql('/api/contracts', {
+        method: 'PUT',
+        body: JSON.stringify({ contratos }),
+      });
+      hayCambiosPendientes = false;
+      actualizarUltimaActualizacion(resultado.updatedAt);
+      actualizarEstadoSincronizacion('Cambios guardados en PostgreSQL');
+    } catch (error) {
+      if (error.status === 401) window.location.replace(`/login.html?next=${encodeURIComponent(location.pathname + location.search)}`);
+      throw error;
+    }
   }
 
   function calcularProgreso(contrato) {
@@ -339,7 +425,7 @@
     const values = contratos.map(calcularProgreso);
     if (!window.Chart) return;
     if (chart) chart.destroy();
-    chart = new Chart($('#progress-chart'), { type: 'bar', data: { labels, datasets: [{ label: 'Avance', data: values, backgroundColor: values.map((value) => value === 100 ? '#208b75' : value > 0 ? '#f47d25' : '#cad4df'), borderRadius: 5, barThickness: 18 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => ` ${context.raw}%` } } }, scales: { x: { beginAtZero: true, max: 100, grid: { color: '#e8edf2' }, ticks: { callback: (value) => `${value}%`, color: '#8090a2', font: { family: 'DM Sans' } } }, y: { grid: { display: false }, ticks: { color: '#33455d', font: { family: 'DM Sans', size: 11 } } } } } });
+    chart = new Chart($('#progress-chart'), { type: 'bar', data: { labels, datasets: [{ label: 'Avance', data: values, backgroundColor: values.map((value) => value === 100 ? '#4CAF50' : value > 0 ? '#FA7C0D' : '#cad4df'), borderRadius: 5, barThickness: 18 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => ` ${context.raw}%` } } }, scales: { x: { beginAtZero: true, max: 100, grid: { color: '#e8edf2' }, ticks: { callback: (value) => `${value}%`, color: '#8090a2', font: { family: 'DM Sans' } } }, y: { grid: { display: false }, ticks: { color: '#33455d', font: { family: 'DM Sans', size: 11 } } } } } });
   }
 
   function renderGantt() {
@@ -395,7 +481,7 @@
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const avance = contratos.length ? Math.round(contratos.reduce((sum, contrato) => sum + calcularProgreso(contrato), 0) / contratos.length) : 0;
-    const orange = [244, 125, 37];
+    const orange = [250, 124, 13];
     pdf.setFillColor(11, 23, 43);
     pdf.rect(0, 0, 297, 27, 'F');
     pdf.setTextColor(255, 255, 255);
@@ -423,7 +509,7 @@
       body: contratos.map((contrato) => [contrato.id, contrato.proyecto, contrato.responsable, `S${contrato.semana}`, formatDate(contrato.fechaInicioPlaneada), formatDate(contrato.fechaFinPlaneada), formatDate(contrato.fechaTerminacion, { day: '2-digit', month: 'short', year: 'numeric' }), estadoCalculado(contrato), `${calcularProgreso(contrato)}%`]),
       theme: 'grid',
       styles: { font: 'helvetica', fontSize: 7.5, textColor: [50, 67, 87], cellPadding: 3, lineColor: [225, 232, 238], lineWidth: .2 },
-      headStyles: { fillColor: [11, 23, 43], textColor: [255, 255, 255], fontStyle: 'bold' },
+      headStyles: { fillColor: [0, 119, 182], textColor: [255, 255, 255], fontStyle: 'bold' },
       alternateRowStyles: { fillColor: [248, 250, 251] },
       columnStyles: { 0: { cellWidth: 25 }, 1: { cellWidth: 42 }, 2: { cellWidth: 48 }, 3: { cellWidth: 15 }, 4: { cellWidth: 22 }, 5: { cellWidth: 22 }, 6: { cellWidth: 27 }, 7: { cellWidth: 28 }, 8: { cellWidth: 18, halign: 'right' } },
       didDrawPage: (data) => { pdf.setFontSize(8); pdf.setTextColor(120, 135, 150); pdf.text('Gerencia de Aguas y Gestión de Residuos · Plan de trabajo de tableros', 14, 202); pdf.text(`Página ${data.pageNumber}`, 270, 202); },
@@ -440,7 +526,7 @@
     }
     contrato.fases[index].estado = estado;
     contrato.estado = estado === 'Bloqueado' ? 'Bloqueado' : estadoCalculado(contrato);
-    hayCambiosPendientes = Boolean(API_URL);
+    hayCambiosPendientes = HAS_REMOTE;
     guardarContratos();
     renderTodo();
     renderDetalleContrato();
@@ -455,7 +541,8 @@
         renderDetalleContrato();
       }
       actualizarEstadoSincronizacion('Cambio pendiente · no se pudo sincronizar', 'error');
-      window.alert(`El cambio quedó guardado localmente, pero no llegó a Google Sheets. ${error.message}`);
+      const destino = USING_POSTGRESQL ? 'PostgreSQL' : 'Google Sheets';
+      window.alert(`El cambio quedó guardado localmente, pero no llegó a ${destino}. ${error.message}`);
     }
   }
 
@@ -481,18 +568,30 @@
     contratoDetalleId = null;
   }
 
-  function init() {
+  async function init() {
+    if (USING_POSTGRESQL) {
+      try {
+        postgresUser = await window.GAGR_SESSION_READY;
+      } catch {
+        return;
+      }
+      document.querySelectorAll('a[href="./index.html"]').forEach((link) => {
+        link.href = './index.html?backend=postgresql';
+      });
+    }
     actualizarUltimaActualizacion();
     $('#year').textContent = new Date().getFullYear();
     renderTodo();
     bindEvents();
     actualizarModoEdicion();
-    actualizarEstadoSincronizacion(API_URL ? 'Conectando con Google Sheets…' : 'Almacenamiento local');
+    actualizarEstadoSincronizacion(USING_POSTGRESQL
+      ? (POSTGRESQL_CONFIGURED ? 'Conectando con PostgreSQL…' : 'Backend PostgreSQL sin configurar · respaldo local')
+      : (API_URL ? 'Conectando con Google Sheets…' : 'Almacenamiento local'));
     renderIcons();
     requestAnimationFrame(hidePageLoader);
     setTimeout(hidePageLoader, 2500);
-    cargarContratosRemotos();
-    if (API_URL) setInterval(() => cargarContratosRemotos({ silencioso: true }), REFRESH_MS);
+    await cargarContratosRemotos();
+    if (HAS_REMOTE) setInterval(() => cargarContratosRemotos({ silencioso: true }), REFRESH_MS);
   }
 
   window.cargarContratos = cargarContratos;

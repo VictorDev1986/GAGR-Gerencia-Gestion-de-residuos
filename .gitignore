@@ -1,0 +1,5 @@
+.runtime/
+/backup.sql
+/TablerosGAGR.sql
+/*.backup
+/*.dump
